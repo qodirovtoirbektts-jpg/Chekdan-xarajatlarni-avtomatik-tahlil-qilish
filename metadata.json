@@ -1,0 +1,6 @@
+{
+  "name": "ChekTahlil",
+  "description": "Do‘kon chekini OCR orqali o‘qib, mahsulotlar va xarajat kategoriyalarini avtomatik tahlil qiluvchi tizim.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

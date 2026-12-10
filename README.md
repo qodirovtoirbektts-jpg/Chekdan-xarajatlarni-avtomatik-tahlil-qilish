@@ -1,11 +1,16 @@
-<div align="center">
+# ChekTahlil — Chekdan xarajatlarni avtomatik tahlil qilish
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Do‘kon cheklarini kompyuter ko‘rishi (deskew, denoise, kontrast, binarlashtirish) va OCR orqali o‘qib, mahsulotlar, miqdor, narx hamda xarajat kategoriyalarini avtomatik ajratuvchi web tizim.
 
-  <h1>Built with AI Studio</h2>
+## Imkoniyatlar
+- **Chek skaneri va CV tayyorlash**: Rasmni yuklash yoki namuna chek tanlash, burchakni tekislash (deskew), shovqinni kamaytirish (denoise), kontrast va binarlashtirish sozlamalari.
+- **OCR va matn parseri**: Server-side multimodal OCR (`/api/receipts/scan`) va tuzilgan matn parseri orqali do‘kon nomi, sana, chek raqami va har bir mahsulotni ajratish.
+- **Kategoriyalash**: O‘zbek, rus va ingliz tilidagi mahsulotlar va do‘kon konteksti asosida 8 ta kategoriya bo‘yicha avtomatik tasniflash.
+- **Tahlil va CSV eksport**: Oylik xarajatlar grafigi, kategoriya statistikasi, qidiruv/filtr va Excel/Pandas uchun UTF-8 BOM CSV eksporti.
+- **PostgreSQL va Google Auth**: Cloud SQL PostgreSQL bazasi (Drizzle ORM) va Firebase Authentication orqali foydalanuvchi ma’lumotlarini saqlash.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## Ishga tushirish
+1. `npm install`
+2. `.env.example` asosida muhit o‘zgaruvchilarini sozlang (`GEMINI_API_KEY`, `SQL_*`).
+3. `npm run dev` — serverni `http://localhost:3000` manzilida ishga tushirish.
+4. `npx --yes tsx --test src/utils/receiptParser.test.ts` — parser va klassifikator testlarini ishga tushirish.
