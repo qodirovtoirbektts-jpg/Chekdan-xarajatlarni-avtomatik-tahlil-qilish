@@ -176,6 +176,97 @@ export async function createReceiptForUser(
   }
 }
 
+export async function updateReceiptForUser(
+  uid: string,
+  receiptId: number,
+  payload: ReceiptInput,
+): Promise<ReceiptRecord | null> {
+  try {
+    const userRows = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
+    if (userRows.length === 0) return null;
+    const userId = userRows[0].id;
+
+    const updated = await db.transaction(async (tx) => {
+      const [updatedReceipt] = await tx
+        .update(receipts)
+        .set({
+          storeName: payload.storeName,
+          receiptDate: payload.receiptDate,
+          receiptNumber: payload.receiptNumber ?? null,
+          currency: payload.currency || 'UZS',
+          totalAmount: payload.totalAmount,
+          primaryCategory: payload.primaryCategory,
+          rawOcrText: payload.rawOcrText ?? null,
+          preprocessingSummary: payload.preprocessingSummary ?? null,
+          sourceType: payload.sourceType || 'ocr',
+        })
+        .where(and(eq(receipts.id, receiptId), eq(receipts.userId, userId)))
+        .returning();
+
+      if (!updatedReceipt) return null;
+
+      await tx.delete(receiptItems).where(eq(receiptItems.receiptId, receiptId));
+
+      let insertedItems: ReceiptRecord['items'] = [];
+      if (payload.items && payload.items.length > 0) {
+        const rows = await tx
+          .insert(receiptItems)
+          .values(
+            payload.items.map((item) => ({
+              receiptId,
+              name: item.name,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              totalPrice: item.totalPrice,
+              category: item.category,
+              classificationMethod: item.classificationMethod ?? 'manual',
+            })),
+          )
+          .returning();
+
+        insertedItems = rows.map((row) => ({
+          id: row.id,
+          receiptId: row.receiptId,
+          name: row.name,
+          quantity: row.quantity,
+          unitPrice: row.unitPrice,
+          totalPrice: row.totalPrice,
+          category: normalizeCategory(row.category),
+          classificationMethod:
+            row.classificationMethod === 'ml' || row.classificationMethod === 'manual'
+              ? row.classificationMethod
+              : 'rule',
+        }));
+      }
+
+      const normalizedSourceType: ReceiptRecord['sourceType'] =
+        updatedReceipt.sourceType === 'text' || updatedReceipt.sourceType === 'manual'
+          ? updatedReceipt.sourceType
+          : 'ocr';
+
+      return {
+        id: updatedReceipt.id,
+        storeName: updatedReceipt.storeName,
+        receiptDate: updatedReceipt.receiptDate,
+        receiptNumber: updatedReceipt.receiptNumber ?? undefined,
+        currency: updatedReceipt.currency,
+        totalAmount: updatedReceipt.totalAmount,
+        primaryCategory: normalizeCategory(updatedReceipt.primaryCategory),
+        rawOcrText: updatedReceipt.rawOcrText ?? undefined,
+        preprocessingSummary: updatedReceipt.preprocessingSummary ?? undefined,
+        sourceType: normalizedSourceType,
+        createdAt: updatedReceipt.createdAt ? updatedReceipt.createdAt.toISOString() : undefined,
+        items: insertedItems,
+      };
+    });
+
+    return updated;
+  } catch (error) {
+    console.error('Database receipt update failed:', error);
+    throw new Error('Chekni yangilashda xatolik yuz berdi.', { cause: error });
+  }
+}
+
 export async function deleteReceiptForUser(uid: string, receiptId: number): Promise<boolean> {
   try {
     const userRows = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
@@ -193,3 +284,4 @@ export async function deleteReceiptForUser(uid: string, receiptId: number): Prom
     throw new Error('Chekni o‘chirishda xatolik yuz berdi.', { cause: error });
   }
 }
+

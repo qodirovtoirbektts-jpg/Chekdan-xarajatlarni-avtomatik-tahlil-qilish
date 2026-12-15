@@ -6,13 +6,13 @@ const PIPELINE_STEPS = [
     step: '01',
     title: 'Chek formatlari va asosiy maydonlarni aniqlash',
     detail:
-      'Termal cheklardagi do‘kon nomi, sana (YYYY-MM-DD / DD.MM.YYYY), chek raqami, mahsulotlar jadvali va JAMI (TOTAL) qatorlarini ajratib olish sxemasi.',
+      'Termal cheklardagi do‘kon nomi, sana (YYYY-MM-DD / DD.MM.YYYY), chek raqami, chegirma, QQS, mahsulotlar jadvali va JAMI qatorlarini ajratib olish sxemasi.',
   },
   {
     step: '02',
-    title: 'Rasmni deskew, denoise va kontrast bilan tayyorlash',
+    title: 'Avto-deskew, denoise, sharpen va kontrast CV',
     detail:
-      'Brauzer Canvas CV moduli orqali qiyshiq rasmni tekislash (-15°..+15°), shovqinni 3×3 filtr bilan kamaytirish, kulrang shkalaga o‘tkazish va binarlashtirish.',
+      'Gorizontal proyeksiya dispersiyasi orqali avtomatik tekislash (-15°..+15°), 3×3 shovqin tozalash, Laplacian o‘tkirlash va binarlashtirish.',
   },
   {
     step: '03',
@@ -24,19 +24,19 @@ const PIPELINE_STEPS = [
     step: '04',
     title: 'Mahsulot, miqdor, narx va jami summani parse qilish',
     detail:
-      'Regex va qator tahlilchisi yordamida ustunli (|), nuqtali (.....) va ko‘paytirishli (2 x 14500) yozuvlardan miqdor, birlik narx va summa hisoblanadi.',
+      'Regex va qator tahlilchisi yordamida ustunli (|), nuqtali (.....) va ko‘paytirishli (2 x 14500) yozuvlardan miqdor, birlik narx va takroriy cheklar aniqlanadi.',
   },
   {
     step: '05',
     title: 'Xarajat kategoriyalarini qoidalar va ML bilan belgilash',
     detail:
-      'O‘zbek, rus va ingliz tilidagi mahsulot kalit so‘zlari hamda do‘kon konteksti asosida 8 ta kategoriya avtomatik biriktiriladi.',
+      'O‘zbek (Lotin/Kirill), rus va ingliz tilidagi mahsulot kalit so‘zlari hamda do‘kon konteksti asosida 8 ta kategoriya avtomatik biriktiriladi.',
   },
   {
     step: '06',
-    title: 'PostgreSQL saqlash, oylik grafik va CSV eksport',
+    title: 'PostgreSQL CRUD, byudjet nazorati va CSV/JSON eksport',
     detail:
-      'Tasdiqlangan cheklar Drizzle ORM orqali Cloud SQL PostgreSQL jadvallariga (users, receipts, receipt_items) yoziladi va CSV formatida yuklanadi.',
+      'Tasdiqlangan cheklar Drizzle ORM orqali Cloud SQL PostgreSQL jadvallariga saqlanadi, tahrirlanadi, byudjet bilan taqqoslanadi va CSV/JSON ga eksport qilinadi.',
   },
 ];
 

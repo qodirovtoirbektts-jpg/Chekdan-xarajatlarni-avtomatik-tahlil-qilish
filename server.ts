@@ -10,6 +10,7 @@ import {
   deleteReceiptForUser,
   getOrCreateUser,
   getReceiptsForFirebaseUid,
+  updateReceiptForUser,
 } from './src/db/receipts.ts';
 import {
   classifyExpenseItem,
@@ -85,7 +86,7 @@ app.post('/api/receipts/scan', async (req, res) => {
           },
           {
             text:
-              'You are a high-precision receipt OCR & expense extraction engine. Extract the store name, date (YYYY-MM-DD), receipt/order number, currency (default UZS), raw OCR text, total amount, and every line item (name, quantity, unitPrice, totalPrice, category). Categorize each item strictly into one of: Oziq-ovqat, Ichimliklar, Kafe va restoran, Dorixona, Maishiy kimyo, Transport, Texnika, Boshqa.',
+              'You are a high-precision receipt OCR & expense extraction engine supporting Uzbek (Latin & Cyrillic), Russian, and English thermal receipts. Extract storeName, receiptDate (YYYY-MM-DD), receiptNumber, currency (default UZS), rawOcrText, subtotalAmount (optional), taxAmount (optional), discountAmount (optional), totalAmount, and every line item (name, quantity, unitPrice, totalPrice, category). Categorize each item strictly into one of: Oziq-ovqat, Ichimliklar, Kafe va restoran, Dorixona, Maishiy kimyo, Transport, Texnika, Boshqa.',
           },
         ],
       },
@@ -98,6 +99,9 @@ app.post('/api/receipts/scan', async (req, res) => {
             receiptDate: { type: Type.STRING },
             receiptNumber: { type: Type.STRING },
             currency: { type: Type.STRING },
+            subtotalAmount: { type: Type.NUMBER },
+            taxAmount: { type: Type.NUMBER },
+            discountAmount: { type: Type.NUMBER },
             totalAmount: { type: Type.NUMBER },
             rawOcrText: { type: Type.STRING },
             items: {
@@ -126,6 +130,9 @@ app.post('/api/receipts/scan', async (req, res) => {
       receiptDate?: string;
       receiptNumber?: string;
       currency?: string;
+      subtotalAmount?: number;
+      taxAmount?: number;
+      discountAmount?: number;
       totalAmount?: number;
       rawOcrText?: string;
       items?: Array<{
@@ -177,6 +184,9 @@ app.post('/api/receipts/scan', async (req, res) => {
       receiptNumber: rawParsed.receiptNumber || undefined,
       currency: rawParsed.currency || 'UZS',
       totalAmount,
+      subtotalAmount: Number(rawParsed.subtotalAmount) > 0 ? Number(rawParsed.subtotalAmount) : undefined,
+      taxAmount: Number(rawParsed.taxAmount) > 0 ? Number(rawParsed.taxAmount) : undefined,
+      discountAmount: Number(rawParsed.discountAmount) > 0 ? Number(rawParsed.discountAmount) : undefined,
       primaryCategory: determinePrimaryCategory(items, storeName),
       rawOcrText: rawParsed.rawOcrText || '',
       sourceType: 'ocr',
@@ -207,6 +217,56 @@ app.get('/api/receipts', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
+function sanitizeReceiptPayload(body: Partial<ReceiptInput>): ReceiptInput {
+  const storeName = (body.storeName ?? '').trim();
+  const items: ReceiptItemInput[] = Array.isArray(body.items)
+    ? body.items
+        .filter((item) => item && item.name && item.name.trim())
+        .map((item) => {
+          const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+          const totalPrice = Number(item.totalPrice) >= 0 ? Number(item.totalPrice) : 0;
+          const unitPrice =
+            Number(item.unitPrice) >= 0
+              ? Number(item.unitPrice)
+              : qty > 0
+                ? Math.round((totalPrice / qty) * 100) / 100
+                : 0;
+          return {
+            name: item.name.trim(),
+            quantity: qty,
+            unitPrice,
+            totalPrice,
+            category: normalizeCategory(item.category),
+            classificationMethod: item.classificationMethod ?? 'manual',
+          };
+        })
+    : [];
+
+  const totalAmount =
+    Number(body.totalAmount) >= 0
+      ? Number(body.totalAmount)
+      : items.reduce((sum, i) => sum + i.totalPrice, 0);
+
+  return {
+    storeName,
+    receiptDate:
+      body.receiptDate && /^\d{4}-\d{2}-\d{2}$/.test(body.receiptDate)
+        ? body.receiptDate
+        : new Date().toISOString().slice(0, 10),
+    receiptNumber: body.receiptNumber?.trim() || undefined,
+    currency: body.currency || 'UZS',
+    totalAmount,
+    primaryCategory:
+      body.primaryCategory && body.primaryCategory !== 'Boshqa'
+        ? normalizeCategory(body.primaryCategory)
+        : determinePrimaryCategory(items, storeName),
+    rawOcrText: body.rawOcrText,
+    preprocessingSummary: body.preprocessingSummary,
+    sourceType: body.sourceType ?? 'ocr',
+    items,
+  };
+}
+
 app.post('/api/receipts', requireAuth, async (req: AuthRequest, res) => {
   try {
     const uid = req.user!.uid;
@@ -219,58 +279,41 @@ app.post('/api/receipts', requireAuth, async (req: AuthRequest, res) => {
       return;
     }
 
-    const items: ReceiptItemInput[] = Array.isArray(body.items)
-      ? body.items
-          .filter((item) => item && item.name && item.name.trim())
-          .map((item) => {
-            const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
-            const totalPrice = Number(item.totalPrice) >= 0 ? Number(item.totalPrice) : 0;
-            const unitPrice =
-              Number(item.unitPrice) >= 0
-                ? Number(item.unitPrice)
-                : qty > 0
-                  ? Math.round((totalPrice / qty) * 100) / 100
-                  : 0;
-            return {
-              name: item.name.trim(),
-              quantity: qty,
-              unitPrice,
-              totalPrice,
-              category: normalizeCategory(item.category),
-              classificationMethod: item.classificationMethod ?? 'manual',
-            };
-          })
-      : [];
-
-    const totalAmount =
-      Number(body.totalAmount) >= 0
-        ? Number(body.totalAmount)
-        : items.reduce((sum, i) => sum + i.totalPrice, 0);
-
-    const payload: ReceiptInput = {
-      storeName: body.storeName.trim(),
-      receiptDate:
-        body.receiptDate && /^\d{4}-\d{2}-\d{2}$/.test(body.receiptDate)
-          ? body.receiptDate
-          : new Date().toISOString().slice(0, 10),
-      receiptNumber: body.receiptNumber?.trim() || undefined,
-      currency: body.currency || 'UZS',
-      totalAmount,
-      primaryCategory:
-        body.primaryCategory && body.primaryCategory !== 'Boshqa'
-          ? normalizeCategory(body.primaryCategory)
-          : determinePrimaryCategory(items, body.storeName),
-      rawOcrText: body.rawOcrText,
-      preprocessingSummary: body.preprocessingSummary,
-      sourceType: body.sourceType ?? 'ocr',
-      items,
-    };
-
+    const payload = sanitizeReceiptPayload(body);
     const created = await createReceiptForUser(uid, email, name, payload);
     res.status(201).json({ receipt: created });
   } catch (error: unknown) {
     console.error('Failed to create receipt:', error);
     const message = error instanceof Error ? error.message : 'Chekni saqlashda xatolik yuz berdi.';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.put('/api/receipts/:id', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user!.uid;
+    const id = Number.parseInt(String(req.params.id), 10);
+    if (!Number.isFinite(id) || id <= 0) {
+      res.status(400).json({ error: 'Noto‘g‘ri chek identifikatori.' });
+      return;
+    }
+
+    const body = req.body as Partial<ReceiptInput>;
+    if (!body.storeName || !body.storeName.trim()) {
+      res.status(400).json({ error: 'Do‘kon nomi kiritilishi shart.' });
+      return;
+    }
+
+    const payload = sanitizeReceiptPayload(body);
+    const updated = await updateReceiptForUser(uid, id, payload);
+    if (!updated) {
+      res.status(404).json({ error: 'Yangilanadigan chek topilmadi.' });
+      return;
+    }
+    res.json({ receipt: updated });
+  } catch (error: unknown) {
+    console.error('Failed to update receipt:', error);
+    const message = error instanceof Error ? error.message : 'Chekni yangilashda xatolik yuz berdi.';
     res.status(500).json({ error: message });
   }
 });

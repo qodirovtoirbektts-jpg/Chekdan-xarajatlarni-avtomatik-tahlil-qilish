@@ -11,6 +11,7 @@ import {
   ScanLine,
   X,
 } from 'lucide-react';
+import { BudgetAndMerchantsPanel } from './components/BudgetAndMerchantsPanel.tsx';
 import { CategoryBreakdown } from './components/CategoryBreakdown.tsx';
 import { MonthlyChart } from './components/MonthlyChart.tsx';
 import { PipelineArchitecture } from './components/PipelineArchitecture.tsx';
@@ -18,16 +19,27 @@ import { ReceiptHistory } from './components/ReceiptHistory.tsx';
 import { ReceiptScanner } from './components/ReceiptScanner.tsx';
 import { INITIAL_DEMO_RECEIPTS } from './data/demoData.ts';
 import { auth, authFetch, logOut, signInWithGoogle } from './lib/firebase.ts';
-import type { ExpenseCategory, ReceiptInput, ReceiptRecord } from './types/receipt.ts';
+import type { BudgetMap, ExpenseCategory, ReceiptInput, ReceiptRecord } from './types/receipt.ts';
 import {
   computeCategoryAggregates,
+  computeMerchantAggregates,
+  computeMonthOverMonthDelta,
   computeMonthlyAggregates,
   formatCurrency,
+  formatMonthLabel,
 } from './utils/receiptParser.ts';
 
 type NavTab = 'overview' | 'scanner' | 'history' | 'architecture';
 
 const LOCAL_STORAGE_KEY = 'chektahlil_demo_receipts_v1';
+const BUDGETS_STORAGE_KEY = 'chektahlil_category_budgets_v1';
+
+const DEFAULT_BUDGETS: BudgetMap = {
+  'Oziq-ovqat': 350000,
+  'Transport': 250000,
+  'Kafe va restoran': 150000,
+  'Dorixona': 100000,
+};
 
 function loadLocalReceipts(): ReceiptRecord[] {
   try {
@@ -40,6 +52,17 @@ function loadLocalReceipts(): ReceiptRecord[] {
   }
 }
 
+function loadBudgets(): BudgetMap {
+  try {
+    const raw = localStorage.getItem(BUDGETS_STORAGE_KEY);
+    if (!raw) return DEFAULT_BUDGETS;
+    const parsed = JSON.parse(raw) as BudgetMap;
+    return parsed && typeof parsed === 'object' ? parsed : DEFAULT_BUDGETS;
+  } catch {
+    return DEFAULT_BUDGETS;
+  }
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -49,11 +72,13 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [receipts, setReceipts] = useState<ReceiptRecord[]>(() => loadLocalReceipts());
+  const [budgets, setBudgets] = useState<BudgetMap>(() => loadBudgets());
   const [isLoadingReceipts, setIsLoadingReceipts] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | 'Barchasi'>('Barchasi');
+  const [selectedMonth, setSelectedMonth] = useState<string | 'Barchasi'>('Barchasi');
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -95,6 +120,15 @@ export default function App() {
     }
   }, [receipts, user, authReady]);
 
+  const handleUpdateBudgets = (next: BudgetMap) => {
+    setBudgets(next);
+    try {
+      localStorage.setItem(BUDGETS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  };
+
   const handleSignIn = async () => {
     setAuthError(null);
     try {
@@ -109,6 +143,12 @@ export default function App() {
   const handleSignOut = async () => {
     await logOut();
     setDbError(null);
+  };
+
+  const handleResetDemoData = () => {
+    setReceipts(INITIAL_DEMO_RECEIPTS);
+    setSelectedCategory('Barchasi');
+    setSelectedMonth('Barchasi');
   };
 
   const handleImportDemoToPostgres = async () => {
@@ -164,6 +204,39 @@ export default function App() {
     }
   };
 
+  const handleUpdateReceipt = async (id: number, input: ReceiptInput) => {
+    setDbError(null);
+    if (user) {
+      const res = await authFetch(`/api/receipts/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || 'Chekni yangilashda xatolik.';
+        setDbError(msg);
+        throw new Error(msg);
+      }
+      setReceipts((prev) => prev.map((r) => (r.id === id ? data.receipt : r)));
+    } else {
+      setReceipts((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                ...input,
+                items: input.items.map((item, idx) => ({
+                  ...item,
+                  id: r.items[idx]?.id ?? id * 100 + idx + 1,
+                  receiptId: id,
+                })),
+              }
+            : r,
+        ),
+      );
+    }
+  };
+
   const handleDeleteReceipt = async (id: number) => {
     setDbError(null);
     if (user) {
@@ -178,10 +251,21 @@ export default function App() {
   };
 
   const monthlyData = computeMonthlyAggregates(receipts);
-  const categoryData = computeCategoryAggregates(receipts);
-  const totalSpend = receipts.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
-  const averageReceipt = receipts.length > 0 ? totalSpend / receipts.length : 0;
+  const availableMonths = monthlyData.map((m) => m.monthKey).reverse();
+  const momDelta = computeMonthOverMonthDelta(monthlyData);
+
+  const scopedReceipts =
+    selectedMonth === 'Barchasi'
+      ? receipts
+      : receipts.filter((r) => (r.receiptDate || '').startsWith(selectedMonth));
+
+  const categoryData = computeCategoryAggregates(scopedReceipts);
+  const merchantData = computeMerchantAggregates(scopedReceipts);
+  const totalSpend = scopedReceipts.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0);
+  const averageReceipt = scopedReceipts.length > 0 ? totalSpend / scopedReceipts.length : 0;
   const topCategory = categoryData[0]?.category ?? '—';
+  const periodLabel =
+    selectedMonth === 'Barchasi' ? 'Barcha oylar' : formatMonthLabel(selectedMonth);
 
   const navItems: Array<{ id: NavTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Umumiy ko‘rinish', icon: LayoutDashboard },
@@ -346,7 +430,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-        {/* Top Header Bar (3-zone clean contract) */}
+        {/* Top Header Bar */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 sm:gap-8 border-b border-slate-200 bg-white px-4 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -391,13 +475,22 @@ export default function App() {
               <span>
                 Namoyish rejimi faol · Cheklar brauzer xotirasida saqlanadi. Cloud SQL PostgreSQL bazasiga saqlash uchun Google hisobingiz bilan kiring.
               </span>
-              <button
-                type="button"
-                onClick={handleSignIn}
-                className="font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2 whitespace-nowrap shrink-0"
-              >
-                Google bilan kirish
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResetDemoData}
+                  className="text-slate-600 hover:text-slate-900 underline underline-offset-2 whitespace-nowrap"
+                >
+                  Namunalarni tiklash
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  className="font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2 whitespace-nowrap"
+                >
+                  Google bilan kirish
+                </button>
+              </div>
             </div>
           )}
 
@@ -408,13 +501,27 @@ export default function App() {
               className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
             >
               <div className="bg-white border border-slate-200 rounded-lg p-4">
-                <div className="text-xs font-medium text-slate-500">Jami xarajat</div>
+                <div className="text-xs font-medium text-slate-500">
+                  Jami xarajat {selectedMonth !== 'Barchasi' ? `(${periodLabel})` : ''}
+                </div>
                 <div
                   data-testid="kpi-total-spend"
                   className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums"
                 >
                   {formatCurrency(totalSpend, 'UZS')}
                 </div>
+                {selectedMonth === 'Barchasi' && momDelta.deltaPercent !== null && (
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    Oxirgi oy ({momDelta.latest?.label}):{' '}
+                    <span
+                      className={`font-mono font-medium ${
+                        momDelta.deltaPercent > 0 ? 'text-amber-700' : 'text-teal-700'
+                      }`}
+                    >
+                      {momDelta.deltaPercent > 0 ? `+${momDelta.deltaPercent}%` : `${momDelta.deltaPercent}%`}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="bg-white border border-slate-200 rounded-lg p-4">
@@ -423,7 +530,10 @@ export default function App() {
                   data-testid="kpi-receipt-count"
                   className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums"
                 >
-                  {receipts.length} ta
+                  {scopedReceipts.length} ta
+                </div>
+                <div className="mt-1 text-[11px] text-slate-500">
+                  {merchantData.length} ta do‘kon · {periodLabel}
                 </div>
               </div>
 
@@ -432,6 +542,9 @@ export default function App() {
                 <div className="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">
                   {formatCurrency(averageReceipt, 'UZS')}
                 </div>
+                <div className="mt-1 text-[11px] text-slate-500">
+                  {scopedReceipts.reduce((sum, r) => sum + r.items.length, 0)} ta mahsulot jami
+                </div>
               </div>
 
               <div className="bg-white border border-slate-200 rounded-lg p-4">
@@ -439,6 +552,11 @@ export default function App() {
                 <div className="mt-1.5 text-lg font-bold text-slate-900 truncate">
                   {topCategory}
                 </div>
+                {categoryData[0] && (
+                  <div className="mt-1 text-[11px] text-slate-500 font-mono tabular-nums">
+                    Ulushi: {categoryData[0].sharePercent}%
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -448,7 +566,11 @@ export default function App() {
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-5">
-                  <MonthlyChart data={monthlyData} />
+                  <MonthlyChart
+                    data={monthlyData}
+                    selectedMonth={selectedMonth}
+                    onSelectMonth={setSelectedMonth}
+                  />
                 </div>
                 <div className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-5">
                   <CategoryBreakdown
@@ -458,6 +580,14 @@ export default function App() {
                   />
                 </div>
               </div>
+
+              <BudgetAndMerchantsPanel
+                categories={categoryData}
+                merchants={merchantData}
+                budgets={budgets}
+                onUpdateBudgets={handleUpdateBudgets}
+                periodLabel={periodLabel}
+              />
 
               <div>
                 <div className="mb-3 flex items-center justify-between">
@@ -477,6 +607,10 @@ export default function App() {
                   receipts={receipts}
                   selectedCategory={selectedCategory}
                   onSelectCategory={setSelectedCategory}
+                  selectedMonth={selectedMonth}
+                  onSelectMonth={setSelectedMonth}
+                  availableMonths={availableMonths}
+                  onUpdateReceipt={handleUpdateReceipt}
                   onDeleteReceipt={handleDeleteReceipt}
                   isLoading={isLoadingReceipts}
                 />
@@ -485,7 +619,11 @@ export default function App() {
           )}
 
           {activeTab === 'scanner' && (
-            <ReceiptScanner onSaveReceipt={handleSaveReceipt} isSaving={isSaving} />
+            <ReceiptScanner
+              onSaveReceipt={handleSaveReceipt}
+              existingReceipts={receipts}
+              isSaving={isSaving}
+            />
           )}
 
           {activeTab === 'history' && (
@@ -493,6 +631,10 @@ export default function App() {
               receipts={receipts}
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
+              selectedMonth={selectedMonth}
+              onSelectMonth={setSelectedMonth}
+              availableMonths={availableMonths}
+              onUpdateReceipt={handleUpdateReceipt}
               onDeleteReceipt={handleDeleteReceipt}
               isLoading={isLoadingReceipts}
             />

@@ -31,6 +31,9 @@ export interface ReceiptInput {
   receiptNumber?: string;
   currency: string;
   totalAmount: number;
+  subtotalAmount?: number;
+  taxAmount?: number;
+  discountAmount?: number;
   primaryCategory: ExpenseCategory;
   rawOcrText?: string;
   preprocessingSummary?: string;
@@ -50,6 +53,7 @@ export interface PreprocessingSettings {
   brightness: number; // 70 to 140 (%)
   grayscale: boolean;
   denoise: boolean;
+  sharpen: boolean;
   threshold: boolean;
   thresholdLevel: number; // 90 to 210
 }
@@ -68,3 +72,22 @@ export interface CategoryAggregate {
   receiptCount: number;
   sharePercent: number;
 }
+
+export interface MerchantAggregate {
+  storeName: string;
+  totalAmount: number;
+  receiptCount: number;
+  averageAmount: number;
+  primaryCategory: ExpenseCategory;
+}
+
+export type BudgetMap = Partial<Record<ExpenseCategory, number>>;
+
+export interface BudgetStatus {
+  category: ExpenseCategory;
+  spent: number;
+  limit: number;
+  percentUsed: number;
+  status: 'normal' | 'warning' | 'exceeded';
+}
+

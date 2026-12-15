@@ -4,10 +4,17 @@ import { formatCurrency } from '../utils/receiptParser.ts';
 
 interface MonthlyChartProps {
   data: MonthlyAggregate[];
+  selectedMonth: string | 'Barchasi';
+  onSelectMonth: (monthKey: string | 'Barchasi') => void;
   currency?: string;
 }
 
-export function MonthlyChart({ data, currency = 'UZS' }: MonthlyChartProps) {
+export function MonthlyChart({
+  data,
+  selectedMonth,
+  onSelectMonth,
+  currency = 'UZS',
+}: MonthlyChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   if (data.length === 0) {
@@ -33,22 +40,39 @@ export function MonthlyChart({ data, currency = 'UZS' }: MonthlyChartProps) {
   const barWidth = Math.min(44, Math.max(22, slotWidth * 0.5));
 
   const gridLevels = [0.25, 0.5, 0.75, 1];
+  const activePoint =
+    hoveredIdx !== null
+      ? data[hoveredIdx]
+      : selectedMonth !== 'Barchasi'
+        ? data.find((d) => d.monthKey === selectedMonth) ?? null
+        : null;
 
   return (
     <div className="w-full">
-      <div className="mb-3 flex items-center justify-between gap-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900">Oylik xarajatlar dinamikasi</h3>
-          <p className="text-xs text-slate-500">Cheklar sanasi bo‘yicha jami oylik sarf</p>
+          <p className="text-xs text-slate-500">Filtrlash uchun oy ustunini bosing</p>
         </div>
-        {hoveredIdx !== null && data[hoveredIdx] && (
-          <div className="text-right">
-            <p className="text-xs font-medium text-slate-500">{data[hoveredIdx].label}</p>
-            <p className="font-mono text-sm font-semibold text-teal-700 tabular-nums">
-              {formatCurrency(data[hoveredIdx].totalAmount, currency)} · {data[hoveredIdx].receiptCount} chek
-            </p>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          {activePoint && (
+            <div className="text-right">
+              <p className="text-xs font-medium text-slate-500">{activePoint.label}</p>
+              <p className="font-mono text-sm font-semibold text-teal-700 tabular-nums">
+                {formatCurrency(activePoint.totalAmount, currency)} · {activePoint.receiptCount} chek
+              </p>
+            </div>
+          )}
+          {selectedMonth !== 'Barchasi' && (
+            <button
+              type="button"
+              onClick={() => onSelectMonth('Barchasi')}
+              className="text-xs font-medium text-teal-700 hover:text-teal-900 underline underline-offset-2 whitespace-nowrap"
+            >
+              Barcha oylar
+            </button>
+          )}
+        </div>
       </div>
 
       <div className={data.length > 6 ? 'overflow-x-auto' : ''}>
@@ -88,13 +112,32 @@ export function MonthlyChart({ data, currency = 'UZS' }: MonthlyChartProps) {
             const x = padLeft + idx * slotWidth + (slotWidth - barWidth) / 2;
             const y = padTop + plotHeight - barH;
             const isHovered = hoveredIdx === idx;
+            const isSelected = selectedMonth === point.monthKey;
+            const hasSelection = selectedMonth !== 'Barchasi';
+
+            const fill = isSelected || isHovered ? '#0f766e' : '#14b8a6';
+            const fillOpacity = hasSelection ? (isSelected ? 1 : 0.35) : isHovered ? 1 : 0.85;
+
+            const toggleMonth = () =>
+              onSelectMonth(isSelected ? 'Barchasi' : point.monthKey);
 
             return (
               <g
                 key={point.monthKey}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`${point.label}: ${formatCurrency(point.totalAmount, currency)}`}
+                onClick={toggleMonth}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleMonth();
+                  }
+                }}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="cursor-pointer"
+                className="cursor-pointer focus:outline-none"
               >
                 <rect
                   x={x}
@@ -102,8 +145,8 @@ export function MonthlyChart({ data, currency = 'UZS' }: MonthlyChartProps) {
                   width={barWidth}
                   height={barH}
                   rx="4"
-                  fill={isHovered ? '#0f766e' : '#14b8a6'}
-                  fillOpacity={isHovered ? 1 : 0.85}
+                  fill={fill}
+                  fillOpacity={fillOpacity}
                 />
                 <text
                   x={x + barWidth / 2}
@@ -117,7 +160,9 @@ export function MonthlyChart({ data, currency = 'UZS' }: MonthlyChartProps) {
                   x={x + barWidth / 2}
                   y={padTop + plotHeight + 18}
                   textAnchor="middle"
-                  className="fill-slate-600 text-[11px] font-medium"
+                  className={`text-[11px] font-medium ${
+                    isSelected ? 'fill-teal-800 font-semibold' : 'fill-slate-600'
+                  }`}
                 >
                   {point.label}
                 </text>

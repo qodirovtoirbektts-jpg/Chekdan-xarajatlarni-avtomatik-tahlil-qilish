@@ -1,7 +1,10 @@
 import {
   EXPENSE_CATEGORIES,
+  type BudgetMap,
+  type BudgetStatus,
   type CategoryAggregate,
   type ExpenseCategory,
+  type MerchantAggregate,
   type MonthlyAggregate,
   type ReceiptInput,
   type ReceiptItemInput,
@@ -15,23 +18,35 @@ const CATEGORY_RULES: Array<{
 }> = [
   {
     category: 'Dorixona',
-    storeHints: ['dorixona', 'apteka', 'pharmacy', 'pharma', 'med', 'oqsaroy'],
+    storeHints: ['dorixona', 'apteka', 'аптека', 'pharmacy', 'pharma', 'med', 'oqsaroy', 'grand pharm'],
     keywords: [
       'paracetamol',
       'paratsetamol',
+      'парацетамол',
       'vitamin',
+      'витамин',
       'aspirin',
+      'аспирин',
       'ibuprofen',
+      'ибупрофен',
       'analgin',
+      'анальгин',
       'spirt',
+      'спирт',
       'bint',
+      'бинт',
       'mask',
       'maska',
+      'маска',
       'niqob',
       'dori',
+      'дори',
       'sirop',
+      'сироп',
       'tablet',
+      'таблет',
       'shprits',
+      'шприц',
       'plastir',
       'antibiotik',
       'trimol',
@@ -45,7 +60,9 @@ const CATEGORY_RULES: Array<{
       'bistro',
       'cafe',
       'kafe',
+      'кафе',
       'restoran',
+      'ресторан',
       'restaurant',
       'evos',
       'oqtepa',
@@ -57,51 +74,74 @@ const CATEGORY_RULES: Array<{
       'osh',
       'pizza',
       'burger',
+      'milliy taom',
     ],
     keywords: [
       'lavash',
+      'лаваш',
       'burger',
+      'бургер',
       'pizza',
       'pitsa',
+      'пицца',
       'fries',
       'fri',
+      'фри',
       'americano',
       'cappuccino',
       'latte',
       'espresso',
       'shashlik',
+      'шашлик',
       'somsa',
+      'сомса',
       'plov',
       'osh',
+      'ош',
+      'плов',
       'lagmon',
+      'лагман',
       'doner',
       'xot-dog',
       'hot dog',
       'sendvich',
       'sandwich',
       'tort',
+      'торт',
       'desert',
       'croissant',
       'salad',
       'salat',
+      'салат',
+      'manti',
+      'манти',
+      'chuchvara',
+      'kebab',
     ],
   },
   {
     category: 'Ichimliklar',
     keywords: [
       'suv',
+      'сув',
       'water',
+      'вода',
       'choy',
+      'чой',
       'tea',
       'kofe',
+      'кофе',
       'coffee',
       'qahva',
       'cola',
+      'кола',
       'pepsi',
       'fanta',
       'sprite',
       'sok',
+      'сок',
       'sharbat',
+      'шарбат',
       'juice',
       'nektar',
       'limonad',
@@ -114,23 +154,29 @@ const CATEGORY_RULES: Array<{
       'energy',
       'red bull',
       'fuse tea',
+      'mors',
     ],
   },
   {
     category: 'Maishiy kimyo',
     keywords: [
       'sovun',
+      'совун',
+      'мыло',
       'soap',
       'shampun',
+      'шампунь',
       'shampoo',
       'kukun',
       'poroshok',
+      'порошок',
       'persil',
       'ariel',
       'tide',
       'fairy',
       'domestos',
       'salfetka',
+      'салфетка',
       'tualet',
       'qogoz',
       'gubka',
@@ -145,20 +191,26 @@ const CATEGORY_RULES: Array<{
   },
   {
     category: 'Transport',
-    storeHints: ['azs', 'lukoil', 'ung', 'gaz', 'metan', 'benzin', 'yandex', 'taxi', 'taksi', 'metro'],
+    storeHints: ['azs', 'азс', 'lukoil', 'ung', 'gaz', 'metan', 'benzin', 'yandex', 'taxi', 'taksi', 'такси', 'metro'],
     keywords: [
       'benzin',
+      'бензин',
       'ai-92',
       'ai-95',
       'ai-80',
+      'аи-92',
+      'аи-95',
       'dizel',
       'metan',
+      'метан',
       'propan',
       'yoqilgi',
       'taksi',
       'taxi',
+      'такси',
       'avtobus',
       'metro',
+      'метро',
       'parkovka',
       'moyka',
       'chipta',
@@ -170,14 +222,18 @@ const CATEGORY_RULES: Array<{
     storeHints: ['mediapark', 'texnomart', 'elmakon', 'ishonch', 'olcha'],
     keywords: [
       'kabel',
+      'кабель',
       'cable',
       'usb',
       'zaryadka',
+      'зарядка',
       'charger',
       'adapter',
       'naushnik',
+      'наушник',
       'earphone',
       'batareya',
+      'batareyka',
       'battery',
       'lampa',
       'lampochka',
@@ -187,6 +243,7 @@ const CATEGORY_RULES: Array<{
       'mouse',
       'klaviatura',
       'rozetka',
+      'powerbank',
     ],
   },
   {
@@ -194,36 +251,58 @@ const CATEGORY_RULES: Array<{
     storeHints: ['korzinka', 'makro', 'havas', 'baraka', 'andalus', 'magnum', 'bozor', 'market', 'supermarket'],
     keywords: [
       'sut',
+      'сут',
       'milk',
+      'молоко',
       'non',
+      'нон',
+      'хлеб',
       'bread',
       'olma',
+      'олма',
       'apple',
       'apples',
       'banan',
+      'банан',
       'banana',
       'pishloq',
+      'пишлоқ',
+      'сыр',
       'cheese',
       'tuxum',
+      'тухум',
       'egg',
       'gosht',
+      'гўшт',
+      'мясо',
       'meat',
       'tovuq',
+      'товуқ',
       'chicken',
       'guruch',
+      'гуруч',
       'rice',
       'un',
+      'ун',
       'flour',
       'shakar',
+      'шакар',
       'sugar',
       'yog',
+      'ёғ',
       'oil',
       'makaron',
       'kartoshka',
+      'картошка',
       'piyoz',
+      'пиёз',
       'pomidor',
+      'помидор',
       'bodring',
+      'бодринг',
       'qatiq',
+      'qaymoq',
+      'tvorog',
       'yogurt',
       'saryog',
       'butter',
@@ -231,6 +310,8 @@ const CATEGORY_RULES: Array<{
       'sosiska',
       'pechenye',
       'shokolad',
+      'qazi',
+      'norin',
     ],
   },
 ];
@@ -333,9 +414,19 @@ function normalizeDateString(raw: string): string | null {
 }
 
 const SKIP_LINE_REGEX =
-  /^(date|sana|time|vaqt|receipt|chek|order|buyurtma|table|stol|address|manzil|item description|subtotal|tax|qqs|nds|paid|tolandi|cash|naqd|card|karta|total qty|items:|thank you|raxmat|rahmat|kelib|-{3,}|={3,}|\*{3,})/i;
+  /^(date|sana|time|vaqt|receipt|chek|order|buyurtma|table|stol|address|manzil|item description|paid|tolandi|cash|naqd|card|karta|qaytim|change|total qty|items:|thank you|raxmat|rahmat|kelib|-{3,}|={3,}|\*{3,})/i;
 
 const TOTAL_LINE_REGEX = /^(total|total amount|jami|итого|всего|hammasi|to['’`]?lov)/i;
+const SUBTOTAL_LINE_REGEX = /^(subtotal|oraliq jami|промежуточный|сумма)/i;
+const TAX_LINE_REGEX = /^(tax|qqs|nds|ндс|vat|soliq)/i;
+const DISCOUNT_LINE_REGEX = /^(discount|chegirma|skidka|скидка)/i;
+
+function extractTrailingNumber(line: string): number {
+  const nums = line.match(/[\d\s,.]+/g);
+  if (!nums) return 0;
+  const candidates = nums.map(parseNumericToken).filter((n) => n > 0);
+  return candidates.length > 0 ? candidates[candidates.length - 1] : 0;
+}
 
 export function parseReceiptText(rawText: string): ReceiptInput {
   const lines = rawText
@@ -360,6 +451,9 @@ export function parseReceiptText(rawText: string): ReceiptInput {
   let receiptNumber = '';
   let currency = 'UZS';
   let parsedTotal = 0;
+  let subtotalAmount: number | undefined;
+  let taxAmount: number | undefined;
+  let discountAmount: number | undefined;
   const items: ReceiptItemInput[] = [];
 
   const fullLower = rawText.toLowerCase();
@@ -378,13 +472,28 @@ export function parseReceiptText(rawText: string): ReceiptInput {
       receiptNumber = receiptNumMatch[1];
     }
 
+    if (SUBTOTAL_LINE_REGEX.test(line)) {
+      const val = extractTrailingNumber(line);
+      if (val > 0) subtotalAmount = val;
+      continue;
+    }
+
+    if (TAX_LINE_REGEX.test(line)) {
+      const val = extractTrailingNumber(line);
+      if (val > 0) taxAmount = val;
+      continue;
+    }
+
+    if (DISCOUNT_LINE_REGEX.test(line)) {
+      const val = extractTrailingNumber(line);
+      if (val > 0) discountAmount = val;
+      continue;
+    }
+
     if (TOTAL_LINE_REGEX.test(line)) {
-      const nums = line.match(/[\d\s,.]+/g);
-      if (nums) {
-        const candidates = nums.map(parseNumericToken).filter((n) => n > 0);
-        if (candidates.length > 0) {
-          parsedTotal = candidates[candidates.length - 1];
-        }
+      const val = extractTrailingNumber(line);
+      if (val > 0) {
+        parsedTotal = val;
       }
       continue;
     }
@@ -477,6 +586,9 @@ export function parseReceiptText(rawText: string): ReceiptInput {
     receiptNumber: receiptNumber || undefined,
     currency,
     totalAmount,
+    subtotalAmount,
+    taxAmount,
+    discountAmount,
     primaryCategory,
     rawOcrText: rawText,
     sourceType: 'text',
@@ -665,3 +777,141 @@ export function buildReceiptsCsv(receipts: ReceiptRecord[], mode: 'summary' | 'i
   }
   return BOM + [header.join(','), ...rows].join('\n');
 }
+
+export function buildReceiptsJson(receipts: ReceiptRecord[]): string {
+  return JSON.stringify(receipts, null, 2);
+}
+
+export function detectDuplicateReceipt(
+  candidate: Pick<ReceiptInput, 'storeName' | 'receiptDate' | 'totalAmount' | 'receiptNumber'>,
+  existing: ReceiptRecord[],
+  ignoreId?: number,
+): ReceiptRecord | null {
+  const normStore = candidate.storeName.trim().toLowerCase();
+  const normNum = candidate.receiptNumber?.trim().toLowerCase() ?? '';
+  if (!normStore && !normNum) return null;
+
+  for (const r of existing) {
+    if (ignoreId !== undefined && r.id === ignoreId) continue;
+    if (
+      normNum &&
+      r.receiptNumber &&
+      r.receiptNumber.trim().toLowerCase() === normNum &&
+      r.storeName.trim().toLowerCase() === normStore
+    ) {
+      return r;
+    }
+    if (
+      normStore &&
+      r.storeName.trim().toLowerCase() === normStore &&
+      r.receiptDate === candidate.receiptDate &&
+      Math.abs((r.totalAmount || 0) - (candidate.totalAmount || 0)) <= 1
+    ) {
+      return r;
+    }
+  }
+  return null;
+}
+
+export function computeMerchantAggregates(receipts: ReceiptRecord[]): MerchantAggregate[] {
+  const map = new Map<
+    string,
+    {
+      displayStore: string;
+      totalAmount: number;
+      receiptCount: number;
+      categoryTotals: Map<ExpenseCategory, number>;
+    }
+  >();
+
+  for (const r of receipts) {
+    const cleanName = r.storeName.trim();
+    if (!cleanName) continue;
+    const key = cleanName.toLowerCase();
+    const entry = map.get(key) ?? {
+      displayStore: cleanName,
+      totalAmount: 0,
+      receiptCount: 0,
+      categoryTotals: new Map<ExpenseCategory, number>(),
+    };
+    const amt = Number.isFinite(r.totalAmount) ? r.totalAmount : 0;
+    entry.totalAmount += amt;
+    entry.receiptCount += 1;
+    const cat = normalizeCategory(r.primaryCategory);
+    entry.categoryTotals.set(cat, (entry.categoryTotals.get(cat) ?? 0) + amt);
+    map.set(key, entry);
+  }
+
+  return Array.from(map.values())
+    .map((entry) => {
+      let bestCat: ExpenseCategory = 'Boshqa';
+      let bestAmt = -1;
+      for (const [cat, val] of entry.categoryTotals.entries()) {
+        if (val > bestAmt) {
+          bestAmt = val;
+          bestCat = cat;
+        }
+      }
+      return {
+        storeName: entry.displayStore,
+        totalAmount: Math.round(entry.totalAmount * 100) / 100,
+        receiptCount: entry.receiptCount,
+        averageAmount:
+          entry.receiptCount > 0 ? Math.round((entry.totalAmount / entry.receiptCount) * 100) / 100 : 0,
+        primaryCategory: bestCat,
+      };
+    })
+    .sort((a, b) => b.totalAmount - a.totalAmount);
+}
+
+export function computeMonthOverMonthDelta(monthly: MonthlyAggregate[]): {
+  latest: MonthlyAggregate | null;
+  previous: MonthlyAggregate | null;
+  deltaPercent: number | null;
+} {
+  if (monthly.length === 0) {
+    return { latest: null, previous: null, deltaPercent: null };
+  }
+  const latest = monthly[monthly.length - 1];
+  if (monthly.length < 2) {
+    return { latest, previous: null, deltaPercent: null };
+  }
+  const previous = monthly[monthly.length - 2];
+  if (previous.totalAmount <= 0) {
+    return { latest, previous, deltaPercent: null };
+  }
+  const deltaPercent =
+    Math.round(((latest.totalAmount - previous.totalAmount) / previous.totalAmount) * 1000) / 10;
+  return { latest, previous, deltaPercent };
+}
+
+export function computeBudgetStatuses(
+  categories: CategoryAggregate[],
+  budgets: BudgetMap,
+): BudgetStatus[] {
+  const spentMap = new Map<ExpenseCategory, number>();
+  for (const c of categories) {
+    spentMap.set(c.category, c.totalAmount);
+  }
+
+  return EXPENSE_CATEGORIES.filter((cat) => {
+    const limit = budgets[cat];
+    return typeof limit === 'number' && limit > 0;
+  })
+    .map((cat) => {
+      const limit = Number(budgets[cat]) || 0;
+      const spent = spentMap.get(cat) ?? 0;
+      const percentUsed = limit > 0 ? Math.round((spent / limit) * 1000) / 10 : 0;
+      const status: BudgetStatus['status'] =
+        percentUsed >= 100 ? 'exceeded' : percentUsed >= 80 ? 'warning' : 'normal';
+      return {
+        category: cat,
+        spent,
+        limit,
+        percentUsed,
+        status,
+      };
+    })
+    .sort((a, b) => b.percentUsed - a.percentUsed);
+}
+
